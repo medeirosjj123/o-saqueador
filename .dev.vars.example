@@ -1,0 +1,19 @@
+DATAFORSEO_LOGIN=
+DATAFORSEO_PASSWORD=
+ADMIN_EMAIL=
+# Server that sends the login codes (Elastic Email, or any SMTP).
+SMTP_HOST=
+SMTP_PORT=2525
+SMTP_USER=
+SMTP_PASSWORD=
+SMTP_FROM=
+PUBLIC_URL=http://localhost:3000
+PORT=3000
+DB_PATH=data/saqueador.db
+# DEV=1 prints the login code in the terminal
+DEV=
+GOOGLE_API_KEY=
+# 64 hex characters; turns on WhatsApp. The installer creates it on the server.
+WA_SECRET=
+# Google PageSpeed Insights (free), for the SEO button.
+PSI_API_KEY=

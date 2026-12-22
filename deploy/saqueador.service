@@ -1,0 +1,32 @@
+[Unit]
+Description=O Saqueador
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=saqueador
+Group=saqueador
+WorkingDirectory=/opt/saqueador/app
+StateDirectory=saqueador
+EnvironmentFile=/etc/saqueador.env
+Environment=HOME=/var/lib/saqueador NODE_ENV=production
+# Set here so they win over anything written in the env file.
+ExecStart=/usr/bin/env DB_PATH=/var/lib/saqueador/saqueador.db HOST=127.0.0.1 /opt/saqueador/node/bin/node src/server.ts
+Restart=always
+RestartSec=5
+
+# The app opens strangers' websites: keep it away from the rest of the server.
+MemoryMax=1500M
+TasksMax=512
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

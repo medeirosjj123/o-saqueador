@@ -1,0 +1,19 @@
+// O Saqueador na Cloudflare. Passo a passo em docs/instalacao-cloudflare.md.
+{
+  "name": "saqueador",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // Cole o id que o comando "wrangler d1 create saqueador" mostrar.
+  "d1_databases": [{ "binding": "DB", "database_name": "saqueador", "database_id": "COLE_O_ID_DO_SEU_BANCO", "migrations_dir": "migrations" }],
+  // O endereço do seu site, sem barra no final. Para domínio próprio, veja a documentação.
+  "vars": { "PUBLIC_URL": "https://saqueador.SEU-SUBDOMINIO.workers.dev" },
+  "preview_urls": false,
+  // A antena do WhatsApp (opcional, docs/antena.md) se liga neste objeto.
+  "durable_objects": { "bindings": [{ "name": "ANTENNA", "class_name": "Antenna" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Antenna"] }],
+  // A cada minuto a fila envia o que estiver na hora.
+  "triggers": { "crons": ["* * * * *"] },
+  "observability": { "enabled": true }
+}

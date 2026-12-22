@@ -1,0 +1,25 @@
+# The WhatsApp antenna. It only connects out: no port is opened.
+[Unit]
+Description=Antena do Saqueador (WhatsApp)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=saqueador-antena
+WorkingDirectory=/opt/saqueador-antena/app
+EnvironmentFile=/etc/saqueador-antena.env
+ExecStart=/usr/bin/env DB_PATH=/var/lib/saqueador-antena/antena.db /opt/saqueador-antena/node/bin/node src/antenna/main.ts
+StateDirectory=saqueador-antena
+StateDirectoryMode=0700
+Restart=always
+RestartSec=5
+MemoryMax=1500M
+TasksMax=200
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

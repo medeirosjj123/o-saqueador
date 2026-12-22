@@ -1,0 +1,26 @@
+{
+  "name": "saqueador",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node --env-file=.dev.vars --watch src/server.ts",
+    "start": "node src/server.ts",
+    "test": "node --test 'tests/**/*.test.ts'",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "baileys": "^7.2.4",
+    "nodemailer": "10.6.10",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/nodemailer": "^8.0.2",
+    "@types/qrcode": "^1.5.6",
+    "typescript": "^7.1.2",
+    "playwright": "^1.66.1"
+  }
+}

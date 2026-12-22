@@ -1,0 +1,255 @@
+{
+  "version": "0.1",
+  "status_code": 20000,
+  "status_message": "Ok.",
+  "cost": 0.002,
+  "tasks": [
+    {
+      "status_code": 20000,
+      "status_message": "Ok.",
+      "cost": 0.002,
+      "result": [
+        {
+          "keyword": "dedetização",
+          "items": [
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 1",
+              "address": "Rua Fictícia, 100 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-1",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 10
+              },
+              "is_claimed": true,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "phone": "+5511900000001",
+              "url": "https://empresa1.exemplo.com.br/"
+            },
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 2",
+              "address": "Rua Fictícia, 200 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-2",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 20
+              },
+              "is_claimed": true,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "phone": "+5511900000002"
+            },
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 3",
+              "address": "Rua Fictícia, 300 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-3",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 30
+              },
+              "is_claimed": false,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "phone": "+5511900000003",
+              "url": "https://empresa3.exemplo.com.br/"
+            },
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 4",
+              "address": "Rua Fictícia, 400 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-4",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 40
+              },
+              "is_claimed": true,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "phone": "+5511900000004"
+            },
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 5",
+              "address": "Rua Fictícia, 500 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-5",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 50
+              },
+              "is_claimed": true,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "phone": "+5511900000005",
+              "url": "https://empresa5.exemplo.com.br/"
+            },
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 6",
+              "address": "Rua Fictícia, 600 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-6",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 60
+              },
+              "is_claimed": false,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "phone": "+5511900000006"
+            },
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 7",
+              "address": "Rua Fictícia, 700 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-7",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 70
+              },
+              "is_claimed": true,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "phone": "+5511900000007",
+              "url": "https://empresa7.exemplo.com.br/"
+            },
+            {
+              "type": "maps_search",
+              "title": "Dedetizadora Exemplo 8",
+              "address": "Rua Fictícia, 800 - Bairro Modelo, Cidade Exemplo - SP",
+              "place_id": "exemplo-8",
+              "category": "Serviço de controle de pragas",
+              "rating": {
+                "value": 4.5,
+                "votes_count": 80
+              },
+              "is_claimed": true,
+              "work_hours": {
+                "timetable": {
+                  "monday": [
+                    {
+                      "open": {
+                        "hour": 8,
+                        "minute": 0
+                      },
+                      "close": {
+                        "hour": 18,
+                        "minute": 0
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
