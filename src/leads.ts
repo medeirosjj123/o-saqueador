@@ -41,7 +41,9 @@ export function leadRoutes(share = true): Route {
 
   async function seo({ deps }: Context, business: Business & { seo?: string | null }) {
     if (!business.website || !deps.seo) return fail(400, 'Essa empresa não tem site para analisar.');
-    if (business.seo) return json(JSON.parse(business.seo));
+    const saved = business.seo ? (JSON.parse(business.seo) as SeoReport) : null;
+    // Reports kept before the measurements existed are asked again, once.
+    if (saved && !(saved.speed?.screenshot && saved.speed.bytes === undefined)) return json(saved);
     let work = share ? analysing.get(business.id) : undefined;
     if (!work) {
       work = deps.seo(business.website).finally(() => analysing.delete(business.id));

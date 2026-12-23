@@ -1,4 +1,9 @@
-import { fill, formatPhone, mailLink, toCsv, waLink } from './format.js';
+import { SERVICES as SELLS } from './offer.js';
+import { compare } from './compare.js';
+import { reportTab } from './report.js';
+import { openXray } from './xray.js';
+import { printCard } from './printcard.js';
+import { fill, formatPhone, mailLink, matches, pageOf, toCsv, waLink } from './format.js';
 import { MODELS } from './models.js';
 import { createBoard } from './board.js';
 
@@ -34,6 +39,15 @@ async function api(path, method = 'GET', body) {
 
 const sheet = (...children) => h('div', { class: 'sheet' }, me ? tabs() : null, children);
 const show = (...children) => app.replaceChildren(...children);
+
+/** Grey shapes of what is coming: cards, rows with a picture, or plain lines. */
+function skeleton(kind, count = kind === 'cards' ? 8 : 4) {
+  const bone = (cls) => h('span', { class: `bone ${cls}` });
+  const one = () => (kind === 'cards' ? h('li', { class: 'ghost card-ghost' }, bone('picture'), bone('title'), bone('line'))
+    : kind === 'rows' ? h('li', { class: 'ghost row-ghost' }, bone('thumb-ghost'), h('div', {}, bone('title'), bone('line'), bone('line short')))
+    : h('li', { class: 'ghost' }, bone('title'), bone('field-ghost')));
+  return h('ul', { class: `skeleton ${kind === 'cards' ? 'grid' : ''}`, role: 'status', 'aria-label': 'Carregando' }, Array.from({ length: count }, one));
+}
 const alertBox = () => h('p', { class: 'alert', role: 'alert', hidden: true });
 const say = (box, message) => { box.textContent = message; box.hidden = !message; };
 
@@ -60,7 +74,7 @@ function form(fields, label, run) {
 
 const field = (label, props) => h('label', {}, label, h(props.rows ? 'textarea' : 'input', props));
 
-const TABS = [['roteiro', 'Roteiro'], ['mensagens', 'Mensagens'], ['whatsapp', 'WhatsApp'], ['horarios', 'Horários'], ['chave', 'Chave de busca']];
+const TABS = [['roteiro', 'Roteiro'], ['mensagens', 'Mensagens'], ['whatsapp', 'WhatsApp'], ['horarios', 'Horários'], ['agente', 'Agente'], ['chave', 'Chave de busca']];
 
 function header() {
   const link = (href, text) => h('a', { href, 'aria-current': location.hash === href || location.hash.startsWith(href + '/') ? 'page' : null }, text);
@@ -91,7 +105,7 @@ function tabs() {
   const current = location.hash.match(/^#config(?:\/([a-z]+))?/);
   if (!current) return null;
   const active = current[1] ?? (me.whatsapp ? 'roteiro' : 'mensagens');
-  return h('nav', { class: 'tabs', 'aria-label': 'Configurações' }, TABS.filter(([id]) => me.whatsapp || id === 'mensagens' || id === 'chave')
+  return h('nav', { class: 'tabs', 'aria-label': 'Configurações' }, TABS.filter(([id]) => me.whatsapp || ['mensagens', 'agente', 'chave'].includes(id))
     .map(([id, label]) => h('a', { href: `#config/${id}`, 'aria-current': id === active ? 'page' : null }, label)));
 }
 
@@ -118,9 +132,26 @@ function loginView() {
     portrait())));
 }
 
+const initial = (name) => h('span', { class: 'initial', 'aria-hidden': 'true' }, (name.trim()[0] ?? '?').toUpperCase());
+const picture = (url, name) => (url ? h('img', { src: url, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.replaceWith(initial(name)) }) : initial(name));
+const mosaic = (photos, name) => h('div', { class: `mosaic of-${photos.length || 1}` }, photos.length ? photos.map((url) => picture(url, name)) : initial(name));
+const companies = (count) => `${count} ${count === 1 ? 'empresa' : 'empresas'}`;
+
+// Cards or a plain list, remembered on this computer and shared by the pages that offer it.
+const layoutNow = () => (localStorage.getItem('layout') === 'list' ? 'list' : 'cards');
+function layoutSwitch(target) {
+  const choose = (value, label) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(layoutNow() === value), onclick: (event) => {
+    localStorage.setItem('layout', value);
+    target().classList.toggle('as-list', value === 'list');
+    for (const chip of event.target.parentElement.children) chip.setAttribute('aria-pressed', String(chip === event.target));
+  } }, label);
+  return h('div', { class: 'bar', role: 'group', 'aria-label': 'Como mostrar' }, choose('cards', 'Cards'), choose('list', 'Lista'));
+}
+
 async function searchView(current) {
   const data = await api('/searches');
   if (current !== view) return;
+  const hunting = h('div', { 'aria-live': 'polite' });
   show(sheet(
     h('div', { class: 'hero' },
       h('div', {},
@@ -130,36 +161,48 @@ async function searchView(current) {
           field('Ramo', { name: 'segment', placeholder: 'dedetização', minlength: 2, maxlength: 80, required: true }),
           field('Bairro e cidade', { name: 'region', placeholder: 'Santana, São Paulo', minlength: 2, maxlength: 120, required: true })),
         'Mandar o Saqueador', async (values) => {
+          hunting.replaceChildren(h('p', { class: 'note' }, 'O Saqueador está vasculhando o mapa…'), skeleton('rows', 3));
           try {
             const { searchId } = await api('/search', 'POST', values);
             location.hash = `#resultado/${searchId}`;
           } catch (e) {
             if (!e.needsKey) throw e;
             location.hash = '#config/chave';
+          } finally {
+            hunting.replaceChildren();
           }
         }),
+        hunting,
         h('p', { class: 'note' }, data.source === 'serper' ? 'Buscando com a sua chave do Serper.'
           : data.source === 'none' ? ['Suas buscas grátis acabaram. ', h('a', { href: '#config/chave' }, 'Cadastre a sua chave do Serper'), ' para continuar.']
           : `${data.captain ? 'Buscas de hoje' : 'Buscas grátis'}: restam ${data.remaining} de ${data.limit}. Repetir uma busca recente não gasta.`)),
       portrait()),
-    data.searches.length ? h('section', { class: 'block' },
-      h('h2', {}, 'O que eu já trouxe'),
-      h('ul', { class: 'history' }, data.searches.map((s) => h('li', {}, h('a', { href: `#resultado/${s.id}` },
-        h('span', {}, `${s.segment} em ${s.region}`), h('span', { class: 'note' }, `${s.total} empresas`)))))) : null,
+    data.searches.length ? brought(data.searches) : null,
   ));
+}
+
+function brought(searches) {
+  const section = h('section', { class: `block${layoutNow() === 'list' ? ' as-list' : ''}` });
+  section.append(h('h2', {}, 'O que eu já trouxe'), layoutSwitch(() => section),
+    h('ul', { class: 'grid' }, searches.map((s) => h('li', {}, h('a', { class: 'tile', href: `#resultado/${s.id}` },
+      mosaic(s.photos, s.segment),
+      h('h3', {}, s.segment),
+      h('span', {}, s.region),
+      h('span', { class: 'note' }, companies(s.total)))))));
+  return section;
 }
 
 const FILTERS = { todas: () => true, 'com WhatsApp': (b) => b.whatsapp, 'com e-mail': (b) => b.email, 'sem site': (b) => !b.website, quentes: (b) => b.heat === 'quente',
 };
 
 /** Title, description, headings and Google's PageSpeed, each with a plain verdict. */
-function seoReport(report) {
+function seoReport(report, { scores = true } = {}) {
   const line = (label, value, ok, advice) => h('li', { class: ok ? 'ok' : 'bad' },
     h('strong', {}, `${ok ? '✔' : '✖'} ${label}`), h('span', {}, value), ok ? null : h('small', {}, advice));
   const score = (label, value) => h('div', { class: `score ${value >= 90 ? 'good' : value >= 50 ? 'mid' : 'low'}` }, h('b', {}, value), label);
   const { page, speed } = report;
   return [
-    speed ? h('div', { class: 'scores' }, score('Velocidade no celular', speed.performance), score('SEO, segundo o Google', speed.seo),
+    !scores ? null : speed ? h('div', { class: 'scores' }, score('Velocidade no celular', speed.performance), score('SEO, segundo o Google', speed.seo),
       speed.loading ? h('p', { class: 'note' }, `O principal demora ${speed.loading} para aparecer.`) : null)
       : h('p', { class: 'note' }, 'O Google não respondeu o PageSpeed agora.'),
     page ? h('ul', { class: 'onpage' },
@@ -222,28 +265,124 @@ async function confirmAndSend(business, templates, sent) {
     error);
 }
 
-function businessRow(business, templates, changed, selected) {
-  const li = h('li');
-  const seoBox = h('div', { class: 'seo', hidden: true, 'aria-live': 'polite' });
-  const seoButton = h('button', { class: 'btn small line', type: 'button', onclick: async () => {
-    if (seoBox.childElementCount && !seoBox.dataset.error) return void (seoBox.hidden = !seoBox.hidden);
-    seoBox.hidden = false;
-    delete seoBox.dataset.error;
-    seoBox.replaceChildren(h('p', { class: 'note' }, 'Espiando o SEO… o Google leva até um minuto.'));
-    seoButton.disabled = true;
+/** The message to approve, with the ways of sending it. */
+function proposalEditor(business, templates, sent, answer, rewrite) {
+  const outside = { target: '_blank', rel: 'noopener noreferrer' };
+  business.proposal = answer.message;
+  const status = h('p', { class: 'note', role: 'status' });
+  const text = h('textarea', { rows: 7, maxlength: 1000, 'aria-label': `Mensagem para ${business.name}` });
+  text.value = answer.message;
+  const ownLink = business.whatsapp && !me.whatsapp ? h('a', { class: 'btn small', ...outside }, 'Abrir no WhatsApp') : null;
+  const mail = business.email ? h('a', { class: 'btn small line' }, 'Abrir no e-mail') : null;
+  const links = () => {
+    if (ownLink) ownLink.href = waLink(business.whatsapp, text.value, business.name, business.pitch);
+    if (mail) mail.href = mailLink(business.email, templates.subject, text.value, business.name, business.pitch);
+  };
+  links();
+  text.addEventListener('input', () => { business.proposal = text.value.trim() || undefined; links(); });
+  const send = business.whatsapp && me.whatsapp ? h('button', { class: 'btn small', type: 'button', onclick: async () => {
+    if (!business.proposal || !confirm(`Mandar agora para ${business.name}?`)) return;
+    send.disabled = true;
     try {
-      seoBox.replaceChildren(...seoReport(await api(`/businesses/${business.id}/seo`, 'POST')));
+      await api('/whatsapp/now', 'POST', { businessId: business.id, message: business.proposal });
+      status.textContent = 'Mensagem enviada.';
+      sent();
     } catch (e) {
-      seoBox.dataset.error = '1';
-      seoBox.replaceChildren(h('p', { class: 'alert' }, e.message));
+      status.textContent = e.message;
+      send.disabled = false;
     }
-    seoButton.disabled = false;
-  } }, 'SEO');
+  } }, 'Aprovar e enviar') : null;
+  return [
+    h('p', { class: 'note' }, `Ponto escolhido: ${answer.weakness.replace(/\.+$/, '')}. Confira antes de mandar. Restam ${answer.left} propostas neste mês.`),
+    text,
+    h('div', { class: 'bar' }, send, ownLink, mail,
+      h('button', { class: 'btn small line', type: 'button', onclick: async () => {
+        try { await navigator.clipboard.writeText(text.value); status.textContent = 'Copiado.'; } catch { text.select(); status.textContent = 'Selecionei o texto para você copiar.'; }
+      } }, 'Copiar'),
+      h('button', { class: 'btn small line', type: 'button', onclick: rewrite }, 'Reescrever')),
+    status,
+  ].filter(Boolean);
+}
+
+function proposalPanel(business, templates, sent) {
+  const box = h('div', { class: 'proposal', hidden: true, 'aria-live': 'polite' });
+  const write = async () => {
+    box.hidden = false;
+    business.proposal = undefined;
+    box.replaceChildren(h('p', { class: 'note' }, 'Lendo o site e escrevendo…'), skeleton('lines', 1));
+    let answer;
+    try {
+      answer = await api(`/businesses/${business.id}/proposal`, 'POST');
+    } catch (e) {
+      box.replaceChildren(h('p', { class: 'alert' }, e.message), /o que você vende/.test(e.message) ? h('a', { href: '#config/agente' }, 'Dizer o que eu vendo') : '');
+      return false;
+    }
+    fill(answer);
+    return true;
+  };
+  const fill = (answer) => {
+    box.hidden = false;
+    box.replaceChildren(...proposalEditor(business, templates, sent, answer, write));
+  };
+  return { box, write, fill };
+}
+
+function businessRow(business, templates, changed, selected, search) {
+  const li = h('li');
+  const external = { target: '_blank', rel: 'noopener noreferrer' };
+  const agent = proposalPanel(business, templates, () => { business.contacted = 1; paint(); });
+  const sent = () => { business.contacted = 1; paint(); };
+
+  /** How to reach them and whether it was done, at the top of the window. */
+  const contacts = () => {
+    const b = business;
+    return [
+      h('div', { class: 'facts' },
+        b.phone ? h('a', { href: `tel:${b.phone.replace(/[^+\d]/g, '')}` }, formatPhone(b.phone)) : null,
+        b.website && /^https?:\/\//i.test(b.website) ? h('a', { href: b.website, ...external }, 'Site') : null,
+        b.instagram ? h('a', { href: `https://instagram.com/${encodeURIComponent(b.instagram)}`, ...external }, `@${b.instagram}`) : null,
+        b.email ? h('span', {}, b.email) : null),
+      b.address ? h('div', { class: 'note' }, b.address) : null,
+      h('label', { class: 'check' }, h('input', {
+        type: 'checkbox', checked: !!b.contacted,
+        onchange: async (event) => {
+          const contacted = event.target.checked;
+          try {
+            await api(`/businesses/${b.id}/contacted`, 'POST', { contacted });
+            b.contacted = contacted ? 1 : 0;
+          } catch (e) { alert(e.message); }
+          paint();
+        },
+      }), h('span', {}, 'já chamei')),
+    ];
+  };
+
+  /** The student's own message, for who does not want the written one. */
+  const standard = () => {
+    const b = business;
+    // With the connection feature off, the button keeps opening WhatsApp itself.
+    const whatsapp = !b.whatsapp ? null : me.whatsapp
+      ? h('button', { class: 'btn small line', type: 'button', onclick: () => confirmAndSend(b, templates, sent) }, 'WhatsApp')
+      : h('a', { class: 'btn small line', href: waLink(b.whatsapp, templates.whatsapp, b.name, b.pitch), ...external }, 'WhatsApp');
+    const mail = b.email ? h('a', { class: 'btn small line', href: mailLink(b.email, templates.subject, templates.body, b.name, b.pitch) }, 'E-mail') : null;
+    return whatsapp || mail ? [h('h3', {}, 'Ou mande a sua mensagem padrão'), h('div', { class: 'bar' }, whatsapp, mail)]
+      : [h('p', { class: 'note' }, 'Não achei WhatsApp nem e-mail dessa empresa. Dá para copiar o texto e usar em outro canal.')];
+  };
+
+  const analyse = () => openXray({
+    h, api, skeleton, business, search, contacts, standard, seoReport,
+    editor: (answer, rewrite) => proposalEditor(business, templates, sent, answer, rewrite),
+    report: (measured) => reportTab({ h, business, search, ...measured }),
+    done: (answer) => { if (answer && !agent.box.hidden) agent.fill({ ...answer, message: business.proposal ?? answer.message }); paint(); },
+  });
+
   const paint = () => {
     const b = business;
     li.className = `${b.contacted ? 'done ' : ''}${b.heat ?? ''}`;
-    const external = { target: '_blank', rel: 'noopener noreferrer' };
-    const site = b.website && /^https?:\/\//i.test(b.website);
+    const found = compare(b, search.businesses);
+    // One line in the list; the rest is inside.
+    // Having no site comes first; then where they are behind the neighbours, which says more than a missing tag.
+    const main = !b.website ? b.problems[0] : found?.gaps.find((gap) => !gap.startsWith('Aparece')) ?? b.problems[0];
     li.replaceChildren(...[
       b.extra?.photo ? h('img', { class: 'thumb', src: b.extra.photo, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', onerror: (e) => e.target.remove() }) : null,
       h('div', { class: 'body' },
@@ -252,45 +391,26 @@ function businessRow(business, templates, changed, selected) {
           onchange: (event) => { if (event.target.checked) selected.add(b.id); else selected.delete(b.id); changed(); },
         }), 'pôr na fila') : null,
         h('h3', {}, b.name),
-        h('div', { class: 'facts' },
-          b.rating ? h('span', { class: 'rating' }, `★ ${String(b.rating).replace('.', ',')} (${b.votes ?? 0})`) : h('span', {}, 'sem avaliações'),
-          b.extra?.category ? h('span', {}, b.extra.category) : null),
-        b.problems.length ? h('ul', { class: 'problems', 'aria-label': 'O que está faltando' }, b.problems.map((p) => h('li', {}, p))) : null,
-        b.address ? h('div', { class: 'note' }, b.address) : null,
-        h('div', { class: 'facts' },
-          b.phone ? h('a', { href: `tel:${b.phone.replace(/[^+\d]/g, '')}` }, formatPhone(b.phone)) : null,
-          site ? h('a', { href: b.website, ...external }, 'Site') : null,
-          b.instagram ? h('a', { href: `https://instagram.com/${encodeURIComponent(b.instagram)}`, ...external }, `@${b.instagram}`) : null,
-          b.email ? h('span', {}, b.email) : null),
-        b.enrich_status === 'pending' ? h('div', { class: 'note' }, 'Espiando o site…') : null,
-        b.enrich_status === 'failed' ? h('div', { class: 'note' }, 'O site não abriu. Vale o que veio do mapa.') : null),
+        h('div', { class: 'facts versus' },
+          // After a print the place that counts is Google's; before it, only the order on Maps is known.
+          b.google ? h('strong', {}, b.google.rank ? `${b.google.rank}º no Google` : b.website ? `fora dos ${b.google.depth} primeiros` : 'sem site')
+            : found ? h('strong', {}, `${found.position}º no Maps`) : null,
+          b.rating ? h('span', { class: 'rating' }, `★ ${String(b.rating).replace('.', ',')} (${b.votes ?? 0})`) : h('span', {}, 'sem avaliações')),
+        b.atTop ? h('p', { class: 'note' }, 'Já está no topo: fica de fora da fila do print.') : null,
+        main ? h('ul', { class: 'problems', 'aria-label': 'Principal problema' }, h('li', {}, main)) : null,
+        b.enrich_status === 'pending' ? h('div', { class: 'note reading' }, 'Espiando o site…', h('span', { class: 'bone line short' })) : null),
       h('div', { class: 'actions' },
-        // With the connection feature off, the button keeps opening WhatsApp itself.
-        b.whatsapp && me.whatsapp ? h('button', { class: 'btn small', type: 'button', onclick: () => confirmAndSend(b, templates, () => { b.contacted = 1; paint(); }) }, 'WhatsApp') : null,
-        b.whatsapp && !me.whatsapp ? h('a', { class: 'btn small', href: waLink(b.whatsapp, templates.whatsapp, b.name, b.pitch), ...external }, 'WhatsApp') : null,
-        b.email ? h('a', { class: 'btn small line', href: mailLink(b.email, templates.subject, templates.body, b.name, b.pitch) }, 'E-mail') : null,
-        site ? seoButton : null,
-        h('label', {}, h('input', {
-          type: 'checkbox', checked: !!b.contacted,
-          onchange: async (event) => {
-            const contacted = event.target.checked;
-            try {
-              await api(`/businesses/${b.id}/contacted`, 'POST', { contacted });
-              b.contacted = contacted ? 1 : 0;
-            } catch (e) { alert(e.message); }
-            paint();
-          },
-        }), 'já chamei'),
+        h('button', { class: 'btn small', type: 'button', onclick: analyse }, 'Analisar'),
+        b.contacted ? h('span', { class: 'note' }, '✔ já chamei') : null,
         b.heat ? h('span', { class: `heat ${b.heat}` }, b.heat === 'quente' ? 'Quente' : 'Morno') : null),
-      seoBox,
+      agent.box,
     ].filter(Boolean));
     changed();
   };
-  return { li, paint };
+  return { li, paint, propose: agent.write };
 }
 
 async function resultView(current, id) {
-  show(sheet(h('p', { class: 'note' }, 'Abrindo o mapa…')));
   const [search, templates] = await Promise.all([api(`/searches/${id}`), api('/templates')]);
   if (current !== view) return;
   const list = search.businesses;
@@ -302,17 +422,40 @@ async function resultView(current, id) {
   const rows = [];
   const selected = me.whatsapp ? new Set() : null;
   const queueBar = h('div', { class: 'queue-bar' });
+  // One page at a time: only the companies in sight have their sites read.
+  const SIZES = [10, 20, 50];
+  let perPage = SIZES.includes(Number(localStorage.getItem('perPage'))) ? Number(localStorage.getItem('perPage')) : 10;
+  let page = 0;
+  let order = list.map((_, i) => i);
+  const pager = h('nav', { class: 'pager', 'aria-label': 'Páginas' });
+  const turn = (to) => {
+    page = to;
+    refresh();
+    chips.scrollIntoView({ behavior: 'smooth' });
+  };
   const paintQueueBar = () => {
     if (!selected) return;
     const count = selected.size;
     const callable = list.filter((b) => b.whatsapp && !b.contacted);
     queueBar.replaceChildren(
       h('button', { class: 'btn small', type: 'button', disabled: !count, onclick: confirmSend }, `Adicionar à fila (${count})`),
+      h('button', { class: 'btn small line', type: 'button', disabled: !count, onclick: proposeAll }, `Criar propostas (${count})`),
       h('button', { class: 'btn small line', type: 'button', disabled: !callable.length, onclick: () => {
         for (const b of callable.filter(FILTERS[filter])) selected.add(b.id);
         rows.forEach((row) => row.paint());
       } }, 'Marcar todas'),
       count ? h('button', { class: 'link', type: 'button', onclick: () => { selected.clear(); rows.forEach((row) => row.paint()); } }, 'Limpar') : '');
+  };
+  // One at a time, and stops at the first refusal (limit reached, or nothing said about what they sell).
+  const proposeAll = async (event) => {
+    event.target.disabled = true;
+    const chosen = list.flatMap((b, i) => (selected.has(b.id) && !b.proposal ? [i] : []));
+    for (const [n, i] of chosen.entries()) {
+      if (current !== view) return;
+      event.target.textContent = `Escrevendo ${n + 1} de ${chosen.length}…`;
+      if (!(await rows[i].propose())) break;
+    }
+    if (current === view) paintQueueBar();
   };
   // Nothing goes out before the student has read the message and the number of companies.
   const confirmSend = () => {
@@ -320,13 +463,15 @@ async function resultView(current, id) {
     const error = alertBox();
     queueBar.replaceChildren(h('div', { class: 'confirm' },
       h('h2', {}, `Adicionar ${selected.size} à fila?`),
-      h('p', { class: 'preview' }, fill(templates.whatsapp, first.name, first.pitch)),
+      h('p', { class: 'preview' }, first.proposal ?? fill(templates.whatsapp, first.name, first.pitch)),
+      h('p', { class: 'note' }, `${list.filter((b) => selected.has(b.id) && b.proposal).length} com a proposta do agente; as outras com a sua mensagem padrão.`),
       h('p', { class: 'note' }, `Eu mando sozinho, uma por vez, a cada 10 a 12 minutos, das 8h às 21h, 20 por dia${selected.size > 20 ? `: leva uns ${Math.ceil(selected.size / 20)} dias` : ''}. Pode fechar a página. Mensagem demais ou para quem não quer pode banir o seu número.`),
       h('div', { class: 'bar' },
         h('button', { class: 'btn small', type: 'button', onclick: async (event) => {
           event.target.disabled = true;
           try {
-            await api('/whatsapp/send', 'POST', { businessIds: [...selected] });
+            const messages = Object.fromEntries(list.filter((b) => selected.has(b.id) && b.proposal).map((b) => [b.id, b.proposal]));
+            await api('/whatsapp/send', 'POST', { businessIds: [...selected], messages });
             location.hash = '#fila';
           } catch (e) {
             say(error, e.message);
@@ -339,58 +484,99 @@ async function resultView(current, id) {
   const refresh = () => {
     chips.replaceChildren(
       ...Object.entries(FILTERS).map(([name, test]) => h('button', {
-        class: 'chip', type: 'button', 'aria-pressed': String(filter === name), onclick: () => { filter = name; refresh(); },
+        class: 'chip', type: 'button', 'aria-pressed': String(filter === name), onclick: () => { filter = name; page = 0; refresh(); },
       }, `${name} (${list.filter(test).length})`)),
       h('button', { class: 'btn small', type: 'button', onclick: hottestFirst }, 'Mais quentes primeiro'),
       h('button', { class: 'btn small line', type: 'button', onclick: download }, 'Baixar planilha'));
     const have = (problem) => list.filter((b) => b.problems.includes(problem)).length;
     score.replaceChildren(...[['sem site', 'sem site'], ['poucas avaliações', 'com poucas avaliações'], ['ruim no celular', 'com site ruim no celular'], ['sem Pixel do Meta', 'sem Pixel do Meta']]
       .filter(([p]) => have(p)).map(([p, label]) => h('span', {}, h('b', {}, have(p)), label)));
-    rows.forEach((row, i) => { row.li.hidden = !FILTERS[filter](list[i]); });
+    paintPage();
     // Do not replace the confirmation while it is open.
     if (!queueBar.querySelector('.confirm')) paintQueueBar();
   };
   // On request, not by itself: rows moving while the sites are still being read would be confusing.
   const WEIGHT = { quente: 2, morno: 1 };
   const hottestFirst = () => {
-    const order = list.map((b, i) => i).sort((a, b) => (WEIGHT[list[b].heat] ?? 0) - (WEIGHT[list[a].heat] ?? 0) || list[b].problems.length - list[a].problems.length);
-    rowList.append(...order.map((i) => rows[i].li));
+    order = list.map((b, i) => i).sort((a, b) => (WEIGHT[list[b].heat] ?? 0) - (WEIGHT[list[a].heat] ?? 0) || list[b].problems.length - list[a].problems.length);
+    page = 0;
+    refresh();
   };
+  function paintPage() {
+    const shown = pageOf(order.filter((i) => FILTERS[filter](list[i])), page, perPage);
+    page = shown.page;
+    // Only touched when the companies change, so typing in a proposal is not interrupted.
+    const wanted = shown.items.map((i) => rows[i].li);
+    if (wanted.length !== rowList.children.length || wanted.some((li, n) => rowList.children[n] !== li)) rowList.replaceChildren(...wanted);
+    const size = h('select', { 'aria-label': 'Empresas por página', onchange: () => { perPage = Number(size.value); localStorage.setItem('perPage', size.value); turn(0); } },
+      SIZES.map((n) => h('option', { value: n }, `${n} por página`)));
+    size.value = String(perPage);
+    const button = (label, to, off) => h('button', { class: 'btn small line', type: 'button', disabled: off, onclick: () => turn(to) }, label);
+    pager.replaceChildren(
+      button('Anterior', page - 1, page === 0),
+      h('span', { class: 'note', role: 'status' }, `${shown.from} a ${shown.to}, página ${page + 1} de ${shown.pages}`),
+      button('Próxima', page + 1, page >= shown.pages - 1),
+      size);
+    readSites(shown.items);
+  }
   const download = () => {
     const url = URL.createObjectURL(new Blob([toCsv(list.filter(FILTERS[filter]))], { type: 'text/csv;charset=utf-8' }));
     h('a', { href: url, download: `saqueador-${search.segment}-${search.region}.csv`.replace(/[^\p{L}\p{N}.-]+/gu, '-') }).click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
-  rows.push(...list.map((b) => businessRow(b, templates, () => queueMicrotask(refresh), selected)));
-  rows.forEach((row) => row.paint());
-  rowList.append(...rows.map((r) => r.li));
-  show(sheet(
-    h('h1', {}, list.length ? `Achei ${list.length} por aqui` : 'Não vi nada daqui'),
-    h('p', { class: 'lead' }, list.length ? `${search.segment}, perto de ${search.place}.` : 'Tente outro nome para o ramo ou um lugar maior. Essa busca não foi descontada.'),
-    list.length ? [score, progress, chips, rowList, selected ? queueBar : null] : h('a', { class: 'btn', href: '#buscar' }, 'Nova busca'),
-  ));
-
-  // Visit the sites a few at a time; the list is usable meanwhile.
-  const queue = list.map((_, i) => i).filter((i) => list[i].enrich_status === 'pending');
-  const total = queue.length;
+  const waiting = [];
+  let reading = 0;
+  let asked = 0;
   let done = 0;
-  const report = () => { progress.textContent = done < total ? `Espiando os sites: ${done} de ${total}.` : ''; };
-  report();
-  await Promise.all(Array.from({ length: 4 }, async () => {
-    while (queue.length && current === view) {
-      const i = queue.shift();
+  const report = () => {
+    const unread = list.filter((b) => b.enrich_status === 'pending').length;
+    progress.replaceChildren(...[
+      done < asked ? `Espiando os sites: ${done} de ${asked}.` : null,
+      done >= asked && unread ? `Faltam ${unread} sites, lidos conforme você passa as páginas. ` : null,
+      done >= asked && unread ? h('button', { class: 'link', type: 'button', onclick: () => readSites(order) }, 'Espiar todos agora') : null,
+    ].filter(Boolean));
+  };
+  const queued = new Set();
+  function readSites(indexes) {
+    for (const i of indexes) {
+      if (list[i].enrich_status !== 'pending' || queued.has(i)) continue;
+      queued.add(i);
+      waiting.push(i);
+      asked++;
+    }
+    report();
+    while (reading < 4 && waiting.length) worker();
+  }
+  async function worker() {
+    reading++;
+    while (waiting.length && current === view) {
+      const i = waiting.shift();
       try {
         Object.assign(list[i], await api(`/businesses/${list[i].id}/enrich`, 'POST'));
       } catch {
         list[i].enrich_status = 'failed';
       }
       done++;
-      if (current !== view) return;
+      if (current !== view) break;
       // Repaint only this row, so the page does not jump.
       rows[i].paint();
       report();
     }
-  }));
+    reading--;
+  }
+  rows.push(...list.map((b) => businessRow(b, templates, () => queueMicrotask(refresh), selected, search)));
+  rows.forEach((row) => row.paint());
+  show(sheet(
+    h('h1', {}, list.length ? `Achei ${list.length} por aqui` : 'Não vi nada daqui'),
+    h('p', { class: 'lead' }, list.length ? `${search.segment}, perto de ${search.place}.` : 'Tente outro nome para o ramo ou um lugar maior. Essa busca não foi descontada.'),
+    list.length ? [printCard({ h, api, search, list, whatsapp: !!me.whatsapp, ready: ({ top, google }) => {
+      const above = new Set(top);
+      for (const b of list) Object.assign(b, { atTop: above.has(b.id), google: google && { rank: google.ranks[b.id], depth: google.depth } });
+      rows.forEach((row) => row.paint());
+    } }), score, progress, chips, rowList, pager, selected ? queueBar : null] : h('a', { class: 'btn', href: '#buscar' }, 'Nova busca'),
+  ));
+
+  refresh();
 }
 
 async function messagesView(current) {
@@ -886,6 +1072,52 @@ async function queueView(current) {
 }
 
 /** Where the student puts their own Serper key, to go on after the free searches. */
+async function agentView(current) {
+  const { offer } = await api('/offer');
+  if (current !== view) return;
+  const saved = h('p', { class: 'note', role: 'status' });
+  const questions = h('div');
+  // What was typed for each service is kept while the student looks at the others.
+  const answers = offer ? { [offer.service]: offer } : {};
+
+  const choose = (service) => {
+    const mine = (answers[service.id] ??= { service: service.id, points: [] });
+    const text = (name, label, props) => {
+      const input = h(props.rows ? 'textarea' : 'input', { name, ...props });
+      input.value = mine[name] ?? '';
+      input.addEventListener('input', () => { mine[name] = input.value; });
+      return h('label', {}, label, input);
+    };
+    const point = (value) => h('label', { class: 'check' }, h('input', {
+      type: 'checkbox', checked: mine.points.includes(value),
+      onchange: (event) => { mine.points = event.target.checked ? [...mine.points, value] : mine.points.filter((p) => p !== value); },
+    }), h('span', {}, value));
+    const block = form([
+      service.id === 'outro' ? text('other', 'O que você vende?', { maxlength: 80, required: true, placeholder: 'Ex.: fotografia para restaurantes' }) : null,
+      service.points.length ? h('fieldset', {}, h('legend', {}, 'O que você entrega? Marque o que for verdade'), service.points.map(point)) : null,
+      text('difference', 'Qual é o seu diferencial?', { rows: 3, maxlength: 500, placeholder: service.example }),
+      text('proof', 'Um resultado que você pode citar (opcional, só o que for verdade)', { maxlength: 300, placeholder: 'Ex.: já fiz o site de 3 dedetizadoras' }),
+      text('next', 'O que você oferece para começar a conversa? (opcional)', { maxlength: 200, placeholder: 'Ex.: um diagnóstico grátis de 15 minutos' }),
+    ].filter(Boolean), 'Salvar', async () => {
+      await api('/offer', 'PUT', mine);
+      saved.textContent = 'Salvo. Agora use "Criar proposta" numa empresa da busca.';
+    });
+    saved.textContent = '';
+    questions.replaceChildren(h('section', { class: 'card' }, block, saved));
+  };
+
+  const options = h('div', { class: 'choices', role: 'radiogroup', 'aria-label': 'O que você vende' }, SELLS.map((service) => h('label', { class: 'choice' },
+    h('input', { type: 'radio', name: 'service', value: service.id, checked: offer?.service === service.id, onchange: () => choose(service) }),
+    h('span', {}, service.name))));
+  if (offer) choose(SELLS.find((s) => s.id === offer.service));
+  show(sheet(
+    h('h1', {}, 'Agente'),
+    h('p', { class: 'lead' }, 'Ele lê o site de cada empresa, escolhe um ponto fraco que você resolve e escreve a mensagem. Nada sai sem você aprovar.'),
+    h('h2', {}, 'O que você vende?'),
+    options,
+    questions));
+}
+
 async function keyView(current) {
   const [key, data] = await Promise.all([api('/search-key'), api('/searches')]);
   if (current !== view) return;
@@ -908,7 +1140,10 @@ async function keyView(current) {
   ));
 }
 
-async function adminView(current) {
+const ADMIN_TABS = [['buscas', 'Buscas'], ['tripulacao', 'Tripulação'], ['limites', 'Limites'], ['chaves', 'Chaves']];
+
+async function adminView(current, id) {
+  const tab = ADMIN_TABS.some(([name]) => name === id) ? id : 'buscas';
   const data = await api('/admin/summary');
   if (current !== view) return;
   const report = h('p', { class: 'note', role: 'status' });
@@ -916,34 +1151,176 @@ async function adminView(current) {
   const settings = form(h('div', { class: 'pair' },
     field('Buscas grátis, por aluno (no total)', { name: 'free_searches', type: 'number', min: 0, value: data.freeSearches, required: true }),
     field('Teto do mês (US$)', { name: 'monthly_cap_usd', type: 'number', min: 0, step: '0.5', value: data.monthlyCapUsd, required: true }),
-    field('Buscas por dia, por aluno', { name: 'default_daily_limit', type: 'number', min: 0, value: data.defaultDailyLimit, required: true })),
+    field('Buscas por dia, por aluno', { name: 'default_daily_limit', type: 'number', min: 0, value: data.defaultDailyLimit, required: true }),
+    field('Propostas do agente por mês, por aluno', { name: 'monthly_proposals', type: 'number', min: 0, value: data.monthlyProposals, required: true })),
   'Salvar limites', async (v) => {
-    await api('/admin/settings', 'PUT', { free_searches: Number(v.free_searches), monthly_cap_usd: Number(v.monthly_cap_usd), default_daily_limit: Number(v.default_daily_limit) });
+    await api('/admin/settings', 'PUT', { free_searches: Number(v.free_searches), monthly_cap_usd: Number(v.monthly_cap_usd), default_daily_limit: Number(v.default_daily_limit), monthly_proposals: Number(v.monthly_proposals) });
   });
-  show(sheet(
+  const SERVICES = [
+    { id: 'ia', logo: 'anthropic.png', title: 'Anthropic', does: 'A IA que escreve as propostas, com o Claude.', get: 'https://console.anthropic.com/settings/keys', names: [['ANTHROPIC_API_KEY', 'Chave']] },
+    { id: 'openai', logo: 'openai.png', title: 'OpenAI', does: 'A outra opção de IA para as propostas.', get: 'https://platform.openai.com/api-keys', names: [['OPENAI_API_KEY', 'Chave']] },
+    { id: 'dataforseo', logo: 'dataforseo.png', title: 'DataForSEO', does: 'Encontra as empresas no Google Maps.', get: 'https://app.dataforseo.com/api-access', names: [['DATAFORSEO_LOGIN', 'Login'], ['DATAFORSEO_PASSWORD', 'Senha']] },
+    { id: 'google', logo: 'google.png', title: 'Google Maps', does: 'Acha o bairro ou a cidade que foi digitada.', get: 'https://console.cloud.google.com/apis/credentials', names: [['GOOGLE_API_KEY', 'Chave']] },
+    { id: null, logo: 'pagespeed.png', title: 'PageSpeed', does: 'Mede a velocidade do site na análise de SEO.', get: 'https://developers.google.com/speed/docs/insights/v5/get-started', names: [['PSI_API_KEY', 'Chave']] },
+    { id: 'brevo', logo: 'brevo.png', title: 'Brevo', does: 'Manda o código para a tripulação entrar.', get: 'https://app.brevo.com/settings/keys/api', names: [['BREVO_API_KEY', 'Chave de API']] },
+    { id: 'sendgrid', logo: 'sendgrid.png', title: 'SendGrid', does: 'Outra opção de envio; assume se o Brevo falhar.', get: 'https://app.sendgrid.com/settings/api_keys', names: [['SENDGRID_API_KEY', 'Chave de API']] },
+    { id: null, logo: 'email.svg', title: 'Remetente', does: 'O e-mail que aparece como quem enviou. Precisa estar verificado no Brevo ou no SendGrid.', get: null, names: [['MAIL_FROM', 'E-mail do remetente']] },
+  ];
+  const keysBox = h('div', { class: 'grid keys' });
+  async function paintKeys() {
+    const { keys } = await api('/admin/keys');
+    const state = Object.fromEntries(keys.map((k) => [k.name, k]));
+    keysBox.replaceChildren(...SERVICES.map(({ id: service, logo, title, does, get, names }) => {
+      const status = h('p', { class: 'note', role: 'status' });
+      const fields = names.map(([name, label]) => field(label, {
+        name, type: /KEY|PASSWORD/.test(name) ? 'password' : 'text', autocomplete: 'off', maxlength: 500,
+        placeholder: state[name].saved ? `salvo no painel${state[name].hint ? `, termina em ${state[name].hint}` : ''}` : 'usando o da instalação, se houver',
+      }));
+      const block = form(fields, 'Salvar', async (values) => {
+        const filled = Object.entries(values).filter(([, value]) => value.trim());
+        for (const [name, value] of filled) await api('/admin/keys', 'PUT', { name, value });
+        if (filled.length) await paintKeys();
+      });
+      // Empty fields are left as they are, so none of them is required.
+      const inPanel = names.every(([name]) => state[name].saved);
+      return h('details', { class: 'key' },
+        h('summary', {},
+          h('img', { src: `/img/logos/${logo}`, alt: '', width: 48, height: 48 }),
+          h('strong', {}, title),
+          h('span', { class: 'note' }, does),
+          h('span', { class: `badge${inPanel ? ' on' : ''}` }, inPanel ? 'salvo no painel' : 'da instalação')),
+        get ? h('p', {}, h('a', { href: get, target: '_blank', rel: 'noopener noreferrer' }, 'Onde pegar a chave')) : null,
+        block,
+        h('div', { class: 'bar' },
+          service ? h('button', { class: 'btn small line', type: 'button', onclick: async () => {
+            status.textContent = 'Testando…';
+            try {
+              await api('/admin/keys/test', 'POST', { service });
+              status.textContent = ['brevo', 'sendgrid'].includes(service) ? 'Enviei um e-mail de teste para você, com o código 000000.' : 'Funcionando.';
+            } catch (e) { status.textContent = e.message; }
+          } }, 'Testar') : null,
+          names.some(([name]) => state[name].saved) ? h('button', { class: 'link', type: 'button', onclick: async () => {
+            for (const [name] of names) await api('/admin/keys', 'PUT', { name, value: '' });
+            await paintKeys();
+          } }, 'Voltar para o da instalação') : null),
+        status);
+    }));
+  }
+  if (tab === 'chaves') await paintKeys();
+  const ai = h('select', { onchange: async () => { await api('/admin/settings', 'PUT', { ai_openai: Number(ai.value) }); } },
+    h('option', { value: '0' }, 'Anthropic (Claude Haiku 5.5)'),
+    h('option', { value: '1' }, 'OpenAI (GPT-6 Luna)'));
+  ai.value = String(data.aiOpenai);
+
+  // What the crew is looking for, all of them or one at a time.
+  const stat = (value, label) => h('div', { class: 'stat' }, h('b', {}, value), h('span', {}, label));
+
+  async function openSearch(search) {
+    const box = h('div');
+    const dialog = h('dialog', { class: 'popup gallery', 'aria-label': `${search.segment} em ${search.region}`, onclose: () => dialog.remove() }, box);
+    document.body.append(dialog);
+    const close = h('button', { class: 'btn small line', type: 'button', onclick: () => dialog.close() }, 'Fechar');
+    if (layoutNow() === 'list') dialog.classList.add('as-list');
+    box.replaceChildren(skeleton('cards', 8));
+    dialog.showModal();
+    try {
+      const data = await api(`/admin/searches/${search.id}`);
+      box.replaceChildren(
+        h('h2', {}, `${search.segment} em ${search.region}`),
+        h('p', { class: 'note' }, `${search.email}, ${companies(data.companies.length)}`),
+        h('ul', { class: 'grid minis' }, data.companies.map((c) => h('li', { class: 'mini' },
+          h('div', { class: 'shot' }, picture(c.photo, c.name)),
+          h('strong', {}, c.name),
+          h('span', { class: 'note' }, c.rating ? `★ ${String(c.rating).replace('.', ',')} (${c.votes ?? 0})` : 'sem avaliações'),
+          c.website && /^https?:\/\//i.test(c.website) ? h('a', { href: c.website, target: '_blank', rel: 'noopener noreferrer' }, 'Site') : h('span', { class: 'note' }, 'sem site')))),
+        close);
+    } catch (e) {
+      box.replaceChildren(h('p', { class: 'alert' }, e.message), close);
+    }
+  }
+
+  const found = h('div');
+  const who = h('select', { onchange: () => listSearches() },
+    h('option', { value: '' }, 'Todos os alunos'),
+    data.users.filter((u) => u.searches).map((u) => h('option', { value: u.email }, `${u.email} (${u.searches})`)));
+  let shown = 24;
+  let loaded = { searches: [], segments: [] };
+  const query = h('input', { type: 'search', placeholder: 'Ramo, lugar ou e-mail', oninput: () => { shown = 24; paintSearches(); } });
+  async function listSearches() {
+    const answer = await api(`/admin/searches?email=${encodeURIComponent(who.value)}`);
+    if (current !== view) return;
+    loaded = answer;
+    paintSearches();
+  }
+  function paintSearches() {
+    const { segments } = loaded;
+    const searches = loaded.searches.filter((s) => matches([s.segment, s.region, s.email], query.value));
+    const card = (s) => h('li', {}, h('button', { class: 'tile', type: 'button', onclick: () => openSearch(s) },
+      mosaic(s.photos, s.segment),
+      h('h3', {}, s.segment),
+      h('span', {}, s.region),
+      h('span', { class: 'note' }, `${companies(s.results)}, ${new Date(s.at).toLocaleDateString('pt-BR')}`),
+      who.value ? null : h('span', { class: 'note' }, s.email)));
+    const grid = h('ul', { class: 'grid' }, searches.slice(0, shown).map(card));
+    found.replaceChildren(...(loaded.searches.length ? [
+      h('h3', {}, 'Ramos mais procurados'),
+      h('div', { class: 'stats' }, segments.slice(0, 8).map((s) => stat(s.total, who.value ? s.segment : `${s.segment}, ${s.students} ${s.students === 1 ? 'aluno' : 'alunos'}`))),
+      h('h3', {}, 'Buscas'),
+      h('p', { class: 'note', role: 'status' }, query.value.trim() ? `${searches.length} de ${loaded.searches.length}` : ''),
+      searches.length ? grid : h('p', { class: 'note' }, 'Nenhuma busca com isso.'),
+      searches.length > shown ? h('button', { class: 'btn small line', type: 'button', onclick: () => { shown += 24; paintSearches(); } }, 'Ver mais') : null,
+    ].filter(Boolean) : [h('p', { class: 'note' }, 'Ninguém buscou nada ainda.')]));
+  }
+  if (tab === 'buscas') await listSearches();
+  if (current !== view) return;
+
+  const crew = h('ul', { class: 'grid crew' }, data.users.map((u) => h('li', { class: `member${u.blocked ? ' blocked' : ''}` },
+    initial(u.email),
+    h('div', {}, h('strong', {}, u.email), h('div', { class: 'note' },
+      `${u.searches} ${u.searches === 1 ? 'busca' : 'buscas'}${u.daily_limit !== null ? `, limite próprio de ${u.daily_limit}` : ''}${u.blocked ? ', bloqueado' : ''}${u.is_admin ? ', capitão' : ''}`)),
+    u.is_admin ? null : h('button', {
+      class: 'btn small line', type: 'button',
+      onclick: async () => {
+        await api(`/admin/users/${encodeURIComponent(u.email)}`, 'PATCH', { blocked: !u.blocked });
+        route();
+      },
+    }, u.blocked ? 'Liberar' : 'Bloquear'))));
+
+  const layoutChoice = () => layoutSwitch(() => page);
+  const PANELS = {
+    buscas: () => [
+      h('div', { class: 'stats' },
+        stat(data.users.length, 'na tripulação'),
+        stat(data.users.filter((u) => u.searches).length, 'já buscaram'),
+        stat(data.paidSearches, 'buscas pagas no mês'),
+        stat(money(data.spentUsd), `gastos de ${money(data.monthlyCapUsd)}`)),
+      layoutChoice(),
+      h('div', { class: 'pair' }, h('label', {}, 'Pesquisar nas buscas', query), h('label', {}, 'Aluno', who)),
+      found],
+    tripulacao: () => [
+      h('section', { class: 'card' }, h('h2', {}, 'Cadastrar tripulantes'),
+        form(field('E-mails da compra, um por linha ou separados por vírgula', { name: 'emails', rows: 4, required: true }), 'Cadastrar', async ({ emails }) => {
+          const result = await api('/admin/users', 'POST', { emails });
+          report.textContent = `${result.added} novos, ${result.existing} já cadastrados.` + (result.invalid.length ? ` Não entendi: ${result.invalid.join(', ')}` : '');
+        }),
+        report),
+      h('h2', {}, `Tripulação (${data.users.length})`),
+      layoutChoice(),
+      crew],
+    limites: () => [h('section', { class: 'card' }, h('h2', {}, 'Limites'), settings)],
+    chaves: () => [h('section', { class: 'card' }, h('h2', {}, 'Chaves'), h('label', {}, 'Qual IA escreve as propostas (se só uma tiver chave, é ela)', ai), keysBox)],
+  };
+  const page = sheet(
     h('h1', {}, 'Capitão'),
-    h('p', { class: 'lead' }, `Este mês: ${data.paidSearches} buscas pagas, ${money(data.spentUsd)} de ${money(data.monthlyCapUsd)}.`),
-    h('h2', {}, 'Cadastrar alunos'),
-    form(field('E-mails da compra, um por linha ou separados por vírgula', { name: 'emails', rows: 6, required: true }), 'Cadastrar', async ({ emails }) => {
-      const result = await api('/admin/users', 'POST', { emails });
-      report.textContent = `${result.added} novos, ${result.existing} já cadastrados.` + (result.invalid.length ? ` Não entendi: ${result.invalid.join(', ')}` : '');
-    }),
-    report,
-    h('section', { class: 'block' }, h('h2', {}, 'Limites'), settings),
-    h('section', { class: 'block' }, h('h2', {}, `Tripulação (${data.users.length})`),
-      h('ul', { class: 'rows' }, data.users.map((u) => h('li', {},
-        h('div', {}, h('strong', {}, u.email), h('div', { class: 'note' },
-          `${u.searches} buscas${u.daily_limit !== null ? `, limite próprio de ${u.daily_limit}` : ''}${u.blocked ? ', bloqueado' : ''}${u.is_admin ? ', capitão' : ''}`)),
-        u.is_admin ? null : h('button', {
-          class: 'btn small line', type: 'button',
-          onclick: async () => {
-            await api(`/admin/users/${encodeURIComponent(u.email)}`, 'PATCH', { blocked: !u.blocked });
-            route();
-          },
-        }, u.blocked ? 'Liberar' : 'Bloquear'))))),
-  ));
+    h('nav', { class: 'tabs', 'aria-label': 'Capitão' }, ADMIN_TABS.map(([name, label]) =>
+      h('a', { href: `#capitao/${name}`, 'aria-current': name === tab ? 'page' : null }, label))),
+    ...PANELS[tab]().filter(Boolean));
+  page.classList.add('wide');
+  page.classList.toggle('as-list', layoutNow() === 'list');
+  show(page);
 }
 
+let painted;
 async function route() {
   const current = ++view;
   header();
@@ -953,16 +1330,23 @@ async function route() {
   const old = { '#mensagens': '#config/mensagens', '#whatsapp': '#config/whatsapp', '#respostas': '#conversas' }[location.hash];
   if (old) return void location.replace(old);
   const [, name, id] = location.hash.match(/^#([a-z]+)(?:\/([a-z0-9]+))?/) ?? [];
+  // Only when changing page: repainting the same one after an action must not blink.
+  if (location.hash !== painted) {
+    painted = location.hash;
+    const kind = ['resultado', 'fila', 'conversas'].includes(name) ? 'rows' : name === 'config' ? 'lines' : 'cards';
+    show(sheet(h('span', { class: 'bone heading' }), skeleton(kind)));
+  }
   try {
     if (name === 'resultado' && id) await resultView(current, id);
     else if (name === 'config' && id === 'whatsapp' && me.whatsapp) await whatsappView(current);
     else if (name === 'config' && id === 'chave') await keyView(current);
+    else if (name === 'config' && id === 'agente') await agentView(current);
     else if (name === 'config' && id === 'horarios' && me.whatsapp) await hoursView(current);
     else if (name === 'config' && id !== 'mensagens' && me.whatsapp) await scriptView(current);
     else if (name === 'config') await messagesView(current);
     else if (name === 'conversas' && me.whatsapp) await chatView(current, id);
     else if (name === 'fila' && me.whatsapp) await queueView(current);
-    else if (name === 'capitao' && me.isAdmin) await adminView(current);
+    else if (name === 'capitao' && me.isAdmin) await adminView(current, id);
     else await searchView(current);
   } catch (e) {
     if (current === view) show(sheet(h('h1', {}, 'Deu ruim no mastro'), h('p', { class: 'lead' }, e.message), h('a', { class: 'btn', href: '#buscar' }, 'Voltar')));

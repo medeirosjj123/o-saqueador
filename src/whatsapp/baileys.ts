@@ -53,7 +53,7 @@ export function baileysConnector(db: Db, secret: string): Connector {
           const [hit] = (await socket.onWhatsApp(number)) ?? [];
           return hit?.exists ? hit.jid : null;
         },
-        send: async (jid, text) => (await socket.sendMessage(jid, { text }))?.key.id ?? undefined,
+        send: async (jid, text, image) => (await socket.sendMessage(jid, image ? { image: Buffer.from(image, 'base64'), caption: text } : { text }))?.key.id ?? undefined,
         logout: () => socket.logout(),
         end: () => void socket.end(undefined),
       };

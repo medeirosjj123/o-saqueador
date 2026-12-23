@@ -38,6 +38,20 @@ export function onPage(raw: string) {
 
 interface Tools { readPage?: (url: string) => Promise<Page>; fetch?: typeof fetch }
 
+/** What the report grades, and the page loading frame by frame. */
+function measures(audits: any) {
+  if (!['largest-contentful-paint', 'total-byte-weight', 'screenshot-thumbnails'].some((name) => audits[name]?.numericValue !== undefined || audits[name]?.details)) return {};
+  const number = (name: string): number | null => (typeof audits[name]?.numericValue === 'number' ? audits[name].numericValue : null);
+  const picture = (data: unknown): data is string => typeof data === 'string' && data.startsWith('data:image/');
+  return {
+    lcp: number('largest-contentful-paint'),
+    cls: number('cumulative-layout-shift'),
+    bytes: number('total-byte-weight'),
+    heavy: ((audits['total-byte-weight']?.details?.items ?? []) as any[]).slice(0, 5).map((item) => ({ url: String(item.url).slice(0, 300), bytes: Number(item.totalBytes) || 0 })),
+    film: ((audits['screenshot-thumbnails']?.details?.items ?? []) as any[]).filter((item) => picture(item.data)).slice(0, 8).map((item) => ({ at: Number(item.timing) || 0, data: item.data as string })),
+  };
+}
+
 /** The page's own tags plus Google's PageSpeed (mobile). Either half may be missing. */
 export function seoAnalyzer(env: Record<string, string | undefined>, { readPage = fetchPage, fetch: call = fetch }: Tools = {}) {
   async function speed(website: string): Promise<SeoReport['speed']> {
@@ -49,7 +63,10 @@ export function seoAnalyzer(env: Record<string, string | undefined>, { readPage 
     const result = ((await res.json()) as any).lighthouseResult;
     const score = (name: string) => Math.round((result?.categories?.[name]?.score ?? NaN) * 100);
     const report = { performance: score('performance'), seo: score('seo'), loading: result?.audits?.['largest-contentful-paint']?.displayValue ?? '' };
-    return Number.isNaN(report.performance) || Number.isNaN(report.seo) ? null : report;
+    // Google's own picture of the page on a phone.
+    const shot = result?.audits?.['final-screenshot']?.details?.data;
+    return Number.isNaN(report.performance) || Number.isNaN(report.seo) ? null
+      : { ...report, ...(typeof shot === 'string' && shot.startsWith('data:image/') ? { screenshot: shot } : {}), ...measures(result?.audits ?? {}) };
   }
 
   return async (website: string): Promise<SeoReport> => {

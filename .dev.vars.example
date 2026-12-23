@@ -17,3 +17,12 @@ GOOGLE_API_KEY=
 WA_SECRET=
 # Google PageSpeed Insights (free), for the SEO button.
 PSI_API_KEY=
+
+# Opcional: chave da IA do agente. Também pode ser cadastrada no painel do Capitão.
+ANTHROPIC_API_KEY=
+OPENAI_API_KEY=
+
+# Opcional: envio do código por API, no lugar do SMTP. Também dá para cadastrar no painel.
+BREVO_API_KEY=
+SENDGRID_API_KEY=
+MAIL_FROM=

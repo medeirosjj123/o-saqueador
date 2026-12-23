@@ -8,6 +8,19 @@
 
 Os resultados são de empresas perto do ponto procurado, não só de dentro do bairro. A lista traz até 100 empresas: para cobrir uma cidade grande, procure bairro por bairro.
 
+## Chamar com o print do Google
+No topo de uma busca:
+1. Escreva o que o cliente digita no Google ("dedetizadora santana") e clique em **Tirar o print**. Sai a aba "Web" do Google, só com resultados orgânicos.
+2. A lista passa a mostrar a **posição de cada empresa** (até o 50º). Quem está entre os cinco primeiros fica de fora.
+3. A barra embaixo do print mostra mais ou menos resultados.
+4. Ajuste a mensagem: `{empresa}` e `{busca}` são preenchidos sozinhos. Clique em **Mandar teste pra mim** antes de tudo.
+5. **Pôr na fila com o print** manda a imagem com a mensagem, uma empresa por vez. Sem WhatsApp conectado, use **Baixar o print** e **Copiar mensagem**.
+
+O botão **Adicionar à fila**, no rodapé, é o envio sem print, com o texto de Configurações.
+
+## Analisar e relatório
+**Analisar**, em cada empresa, abre o site, olha há quanto tempo existe, acha o Instagram, compara com quem aparece na frente, mede a velocidade, confere links quebrados e SEO técnico e escreve a mensagem. A aba **Relatório** vira um PDF; em **Editar o relatório** você reescreve o plano de 30 dias e o "Como posso ajudar".
+
 ## WhatsApp (fila)
 1. Em **Configurações > WhatsApp**, conecte o número: no celular, WhatsApp, Aparelhos conectados, Conectar aparelho.
 2. Use **Enviar teste para mim** para ver como a mensagem chega.
@@ -44,8 +57,8 @@ No menu, em qualquer tela: verde (conectado), amarelo (conectando), vermelho (ca
 ## Conversas
 Todas as empresas que você chamou, com filtro de quem **respondeu** e quem está **sem resposta**. Abra uma para ver a conversa, responder, marcar **etiquetas** e fazer uma **anotação**. Áudios e arquivos aparecem só como aviso: abra no celular.
 
-## Diagnóstico e SEO
-Cada empresa mostra o que está faltando (no Google e no site) e se é uma oportunidade **quente** ou **morna**. **Mais quentes primeiro** reordena a lista. O botão **SEO** lê título, descrição, H1 e H2 e mede o PageSpeed no celular. Na sua mensagem, `{problema}` vira o ponto notado em cada empresa. Confira antes de afirmar: a leitura automática pode errar.
+## Diagnóstico
+Cada empresa mostra o principal problema (no Google ou no site) e se é uma oportunidade **quente** ou **morna**. **Mais quentes primeiro** reordena a lista. Na sua mensagem, `{problema}` vira o ponto notado em cada empresa. Confira antes de afirmar: a leitura automática pode errar.
 
 ## Abordar sem virar spam
 - Chame poucas por dia, uma de cada vez. Muitas mensagens iguais podem bloquear o seu número.
@@ -56,3 +69,13 @@ Cada empresa mostra o que está faltando (no Google e no site) e se é uma oport
 
 ## Capitão (quem administra)
 Cadastre e-mails, bloqueie, mude o teto do mês e o limite diário, e acompanhe o gasto.
+
+## Agente de propostas
+
+Em **Configurações, Agente**, escolha o que você vende (sites, Google Meu Negócio, chatbot, CRM ou outro), marque o que entrega e escreva o seu diferencial. Depois, ao clicar em **Analisar** numa empresa, o agente lê o site, escolhe um ponto fraco que você resolve e escreve a mensagem. Confira e edite antes de enviar. Para várias de uma vez, marque as empresas, use **Criar propostas** e depois **Adicionar à fila**.
+
+O texto é escrito por IA e pode errar: leia antes de mandar. O limite padrão é de 100 propostas por aluno por mês.
+
+## Chaves (capitão)
+
+Em **Capitão, Chaves** você cadastra a chave da IA (Anthropic ou OpenAI, e qual delas escreve), DataForSEO, Google, PageSpeed, e o envio de e-mail por Brevo ou SendGrid (chave e remetente). Elas ficam cifradas no banco, e o que for salvo ali vale no lugar do que está na instalação. O envio tenta o Brevo, depois o SendGrid e, se os dois falharem ou não houver chave, o SMTP da instalação.

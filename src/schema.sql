@@ -29,3 +29,17 @@ CREATE TABLE IF NOT EXISTS wa_messages (id INTEGER PRIMARY KEY, email TEXT NOT N
 CREATE INDEX IF NOT EXISTS wa_messages_chat ON wa_messages(email, number, at);
 CREATE TABLE IF NOT EXISTS wa_contacts (email TEXT NOT NULL, number TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', labels TEXT NOT NULL DEFAULT '[]', seen_at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (email, number));
 CREATE TABLE IF NOT EXISTS wa_labels (email TEXT NOT NULL, name TEXT NOT NULL, PRIMARY KEY (email, name));
+-- The captain's keys, encrypted; what each student sells; and one line per proposal asked, for the monthly limit.
+CREATE TABLE IF NOT EXISTS app_keys (name TEXT PRIMARY KEY, value BLOB NOT NULL, hint TEXT NOT NULL, updated_at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS profiles (email TEXT PRIMARY KEY, offer TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS proposals (id INTEGER PRIMARY KEY, email TEXT NOT NULL, business_id INTEGER NOT NULL, month TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS proposals_month ON proposals(email, month);
+-- What was found about a company (email empty, shared) and the proposal each student got for it.
+CREATE TABLE IF NOT EXISTS xrays (business_id INTEGER NOT NULL, email TEXT NOT NULL DEFAULT '', data TEXT NOT NULL, created_at INTEGER NOT NULL, PRIMARY KEY (business_id, email));
+-- Prints of the Google result page: a line for each one taken (they cost), the picture only on the newest.
+CREATE TABLE IF NOT EXISTS serp_prints (id INTEGER PRIMARY KEY, search_id INTEGER NOT NULL, email TEXT NOT NULL, month TEXT NOT NULL, cost_usd REAL NOT NULL, keyword TEXT NOT NULL, tops TEXT NOT NULL, image TEXT NOT NULL, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS serp_prints_search ON serp_prints(search_id, email);
+-- The tall page each print was cut from, one for each search and student, so the cut can be changed later.
+CREATE TABLE IF NOT EXISTS serp_full (search_id INTEGER NOT NULL, email TEXT NOT NULL, image TEXT NOT NULL, PRIMARY KEY (search_id, email));
+-- Queued messages that go with a print. The number guards against a queue id used again.
+CREATE TABLE IF NOT EXISTS wa_media (queue_id INTEGER PRIMARY KEY, number TEXT NOT NULL, search_id INTEGER NOT NULL);

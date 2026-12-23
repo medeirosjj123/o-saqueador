@@ -2,7 +2,8 @@
 export function missingSettings(env: Record<string, string | undefined>): string[] {
   const needed = ['DATAFORSEO_LOGIN', 'DATAFORSEO_PASSWORD', 'PUBLIC_URL', 'ADMIN_EMAIL'];
   // In development the login code is printed in the terminal instead of e-mailed.
-  if (env.DEV !== '1') needed.push('SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_FROM');
+  const byApi = !!(env.BREVO_API_KEY || env.SENDGRID_API_KEY) && !!env.MAIL_FROM;
+  if (env.DEV !== '1' && !byApi) needed.push('SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'SMTP_FROM');
   return needed.filter((name) => !env[name]);
 }
 

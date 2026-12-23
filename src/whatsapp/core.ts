@@ -10,7 +10,8 @@ export const EXTRA_GAP = 2 * 60_000;
 const MAX_WAITING = 500;
 
 export interface Incoming { id: string; jids: string[]; text: string; fromMe?: boolean }
-export interface Sender { find(number: string): Promise<string | null>; send(jid: string, text: string): Promise<string | void> }
+/** With an image (base64 JPEG), the text goes as its caption. */
+export interface Sender { find(number: string): Promise<string | null>; send(jid: string, text: string, image?: string): Promise<string | void> }
 /** An account's connection, wherever it is held. */
 export interface Link { state: 'connecting' | 'qr' | 'connected'; qr: string | null; number: string; socket?: Sender }
 
@@ -168,7 +169,12 @@ export function whatsappCore({ db, now, link, kick, sleep, random, gap, backgrou
       now(), dayInBrazil(now()), current.number, jid, item.id);
     if (!claim.changes) return 0;
     try {
-      const id = (await current.socket.send(jid, item.text)) || localId();
+      const media = await db.get<{ image: string | null }>(
+        `SELECT (SELECT p.image FROM serp_prints p WHERE p.search_id = m.search_id AND p.email = ? AND p.image != '' ORDER BY p.id DESC LIMIT 1) AS image
+         FROM wa_media m WHERE m.queue_id = ? AND m.number = ?`, email, item.id, item.number);
+      // A message that speaks of a print never goes without it.
+      if (media && !media.image) throw new Error('print gone');
+      const id = (await (media ? current.socket.send(jid, item.text, media.image!.split(',')[1]) : current.socket.send(jid, item.text))) || localId();
       await saveMessage(db, email, item.number, id, 'queue', item.text, now());
       await db.batch([
         ["UPDATE wa_queue SET status = 'sent' WHERE id = ?", [item.id]],
@@ -231,7 +237,7 @@ export function whatsappCore({ db, now, link, kick, sleep, random, gap, backgrou
       await savePrefs(email, { ...(await prefs(email)), start_hour: startHour as number, end_hour: endHour as number, daily_limit: dailyLimit as number });
     },
 
-    async enqueue<B extends { id: number; name: string; whatsapp: string }>(email: string, businesses: B[], write: (business: B) => string) {
+    async enqueue<B extends { id: number; name: string; whatsapp: string }>(email: string, businesses: B[], write: (business: B) => string, printSearch?: number) {
       const session = await connected(email);
       const pending = (await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM wa_queue WHERE email = ? AND status = 'pending'", email))!.n;
       let room = MAX_WAITING - pending;
@@ -243,8 +249,9 @@ export function whatsappCore({ db, now, link, kick, sleep, random, gap, backgrou
         if (repeated || (await optedOut(business.whatsapp))) result.repeated++;
         else if (room <= 0) result.over++;
         else {
-          await db.run("INSERT INTO wa_queue(email, business_id, name, number, text, status, sender) VALUES (?, ?, ?, ?, ?, 'pending', ?)",
+          const added = await db.run("INSERT INTO wa_queue(email, business_id, name, number, text, status, sender) VALUES (?, ?, ?, ?, ?, 'pending', ?)",
             email, business.id, business.name, business.whatsapp, write(business), session.number);
+          if (printSearch) await db.run('INSERT OR REPLACE INTO wa_media(queue_id, number, search_id) VALUES (?, ?, ?)', added.lastId!, business.whatsapp, printSearch);
           room--;
           result.queued++;
         }
@@ -253,17 +260,17 @@ export function whatsappCore({ db, now, link, kick, sleep, random, gap, backgrou
       return result;
     },
 
-    async sendTest(email: string, text: string) {
+    async sendTest(email: string, text: string, image?: string) {
       const session = await connected(email);
       if (now() - (lastTest.get(email) ?? 0) < 60_000) throw new WhatsappError(429, 'Espere um minuto para outro teste.');
       lastTest.set(email, now());
       const jid = await session.socket.find(session.number);
       if (!jid) throw new WhatsappError(502, 'Não achei o seu próprio número no WhatsApp.');
-      await session.socket.send(jid, text);
+      await (image ? session.socket.send(jid, text, image) : session.socket.send(jid, text));
     },
 
     /** One company, sent the moment the student confirms. Same record and daily limit as the queue. */
-    async sendNow(email: string, business: { id: number; name: string; whatsapp: string }, body: string) {
+    async sendNow(email: string, business: { id: number; name: string; whatsapp: string }, body: string, image?: string) {
       const session = await connected(email);
       if ((await sentToday(email, session.number)) >= (await prefs(email)).daily_limit) {
         throw new WhatsappError(429, 'Você chegou no limite de mensagens de hoje.');
@@ -286,7 +293,7 @@ export function whatsappCore({ db, now, link, kick, sleep, random, gap, backgrou
       await db.run("UPDATE wa_queue SET status = 'cancelled' WHERE email = ? AND number = ? AND status = 'pending'", email, business.whatsapp);
       await db.run('UPDATE wa_queue SET jid = ? WHERE id = ?', jid, claim.lastId);
       try {
-        const id = (await session.socket.send(jid, body)) || localId();
+        const id = (await (image ? session.socket.send(jid, body, image) : session.socket.send(jid, body))) || localId();
         await saveMessage(db, email, business.whatsapp, id, 'queue', body, now());
         await db.batch([
           ["UPDATE wa_queue SET status = 'sent' WHERE id = ?", [claim.lastId]],

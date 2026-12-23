@@ -68,16 +68,18 @@ export const whatsappRoutes: Route = async (context) => {
       const template = await templateFor(deps.db, user.email);
       await service.sendTest(user.email, fillTemplate(template.whatsapp, 'Empresa de Teste', 'vi que vocês ainda não têm um site'));
     } else if (route === 'POST /now') {
+      const body = await readJson(req);
       const row = await deps.db.get<Record<string, any>>(
         `SELECT b.* FROM businesses b WHERE b.id = ? AND b.whatsapp IS NOT NULL
-           AND EXISTS (SELECT 1 FROM user_searches u WHERE u.search_id = b.search_id AND u.email = ?)`, Number((await readJson(req)).businessId), user.email);
+           AND EXISTS (SELECT 1 FROM user_searches u WHERE u.search_id = b.search_id AND u.email = ?)`, Number(body.businessId), user.email);
       if (!row) return fail(404, 'Empresa não encontrada.');
       const business = withDiagnosis(row) as unknown as { id: number; name: string; whatsapp: string; pitch: string };
       const template = await templateFor(deps.db, user.email);
-      await service.sendNow(user.email, business, fillTemplate(template.whatsapp, business.name, business.pitch));
+      await service.sendNow(user.email, business, text(body.message, 1000) || fillTemplate(template.whatsapp, business.name, business.pitch));
       return json({ ok: true, number: business.whatsapp });
     } else if (route === 'POST /send') {
-      const { businessIds } = await readJson(req);
+      const { businessIds, messages } = await readJson(req);
+      const approved = (id: number) => text((messages as Record<string, unknown> | undefined)?.[id], 1000);
       const ids = Array.isArray(businessIds) ? businessIds.filter(Number.isInteger).slice(0, 200) : [];
       const businesses: { id: number; name: string; whatsapp: string; pitch: string }[] = [];
       for (const id of ids) {
@@ -88,7 +90,7 @@ export const whatsappRoutes: Route = async (context) => {
         if (business) businesses.push(withDiagnosis(business) as unknown as (typeof businesses)[number]);
       }
       const template = await templateFor(deps.db, user.email);
-      return json(await service.enqueue(user.email, businesses, (b) => fillTemplate(template.whatsapp, b.name, b.pitch)));
+      return json(await service.enqueue(user.email, businesses, (b) => approved(b.id) || fillTemplate(template.whatsapp, b.name, b.pitch)));
     } else return null;
     return json({ ok: true });
   } catch (error) {

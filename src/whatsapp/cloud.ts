@@ -20,7 +20,7 @@ export function cloudWhatsapp({ db, now, call, background, sleep = (ms) => new P
   const link = async (email: string): Promise<Link | undefined> => {
     const found = await look(email);
     if (!found) return;
-    return { ...found, socket: { find: (number) => call('find', { email, number }), send: (jid, text) => call('send', { email, jid, text }) } };
+    return { ...found, socket: { find: (number) => call('find', { email, number }), send: (jid, text, image) => (image ? call('sendImage', { email, jid, text, image }) : call('send', { email, jid, text })) } };
   };
 
   const kick = (email: string) => background(core.step(email).catch((e) => console.error('whatsapp queue:', e.message)));

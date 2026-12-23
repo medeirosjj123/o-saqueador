@@ -3,6 +3,9 @@ export const json = (data: unknown, status = 200, headers: Record<string, string
 
 export const fail = (status: number, message: string) => json({ error: message }, status);
 
+/** The largest request taken in. The print route receives two pictures at once. */
+export const maxBody = (path: string) => (/^\/api\/searches\/\d+\/print$/.test(path) ? 950_000 : 200_000);
+
 export async function readJson(req: Request): Promise<Record<string, unknown>> {
   try {
     const body = await req.json();

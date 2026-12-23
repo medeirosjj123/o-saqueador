@@ -1,11 +1,12 @@
 # Instalar na Cloudflare
 
 ## Você vai precisar de
-1. Conta na [Cloudflare](https://dash.cloudflare.com). O plano de US$ 5 por mês é o recomendado: no gratuito, o limite de processamento por acesso é baixo para ler as páginas das empresas.
+1. Conta na [Cloudflare](https://dash.cloudflare.com) no **plano de US$ 5 por mês**. No gratuito, o limite por acesso não chega para ler os sites, conferir os links e tirar o print.
 2. [Node 24](https://nodejs.org) no seu computador.
 3. Conta no [DataForSEO](https://dataforseo.com) com saldo (login e senha de API).
-4. Um servidor SMTP com TLS na **porta 465** para os códigos de acesso (ex.: Elastic Email, com remetente verificado).
-5. Opcional: chave do Google (Geocoding API) e chave do PageSpeed Insights.
+4. Um servidor SMTP com TLS na **porta 465** para os códigos de acesso (ex.: Elastic Email, com remetente verificado). Depois de entrar, dá para trocar pelo Brevo ou SendGrid em **Capitão > Chaves**.
+5. Chave do PageSpeed Insights (grátis), para velocidade e peso no relatório.
+6. Opcional: chave do Google (Geocoding API) e chave da OpenAI ou Anthropic, para a IA escrever as mensagens (pode cadastrar depois em **Capitão > Chaves**).
 
 ## Passos
 Dentro da pasta do projeto:
@@ -36,6 +37,17 @@ npx wrangler@4 d1 create saqueador
    ```
    Opcionais: `GOOGLE_API_KEY` e `PSI_API_KEY`.
 6. Abra o site, entre com o `ADMIN_EMAIL` e cadastre quem pode usar em **Capitão**.
+
+## Atualizar uma instalação antiga
+Baixe a versão nova por cima, **sem trocar o seu `wrangler.jsonc`**, e rode nesta ordem. O banco vem primeiro: sem isso o site novo dá erro.
+
+```sh
+pnpm install
+npx wrangler@4 d1 migrations apply saqueador --remote
+npx wrangler@4 deploy
+```
+
+Se você usa a antena do WhatsApp, [atualize ela também](antena.md#atualizar): sem isso o envio com print falha.
 
 ## Domínio próprio
 Em `wrangler.jsonc`, acrescente a linha abaixo, troque o `PUBLIC_URL` e publique:

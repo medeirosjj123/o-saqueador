@@ -112,6 +112,7 @@ test('the app refuses to start when nobody could log in', () => {
   assert.deepEqual(missingSettings(full), []);
   assert.deepEqual(missingSettings({ ...full, SMTP_PASSWORD: '', ADMIN_EMAIL: '' }), ['ADMIN_EMAIL', 'SMTP_PASSWORD']);
   assert.deepEqual(missingSettings({ ...full, SMTP_HOST: '', SMTP_FROM: '', DEV: '1' }), []);
+  assert.deepEqual(missingSettings({ ...full, SMTP_HOST: '', SMTP_USER: '', SMTP_PASSWORD: '', SMTP_FROM: '', BREVO_API_KEY: 'x', MAIL_FROM: 'a@b.com' }), []);
 });
 
 test('backup copies the live database, keeps it private and survives a leftover', () => {

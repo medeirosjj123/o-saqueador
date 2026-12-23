@@ -1,6 +1,6 @@
 import type { Db } from './db.ts';
 
-const DEFAULTS = { monthly_cap_usd: 20, default_daily_limit: 5, free_searches: 3 };
+const DEFAULTS = { monthly_cap_usd: 20, default_daily_limit: 5, free_searches: 3, monthly_proposals: 100, ai_openai: 0 };
 export type SettingKey = keyof typeof DEFAULTS;
 
 export async function getSetting(db: Db, key: SettingKey): Promise<number> {

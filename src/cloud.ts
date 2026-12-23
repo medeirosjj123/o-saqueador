@@ -1,13 +1,16 @@
 import { ensureAdmin } from './admin.ts';
+import { proposalWriter } from './agent.ts';
+import { liveKeys } from './keys-store.ts';
 import type { Deps } from './app.ts';
 import { d1Db, type D1 } from './db-d1.ts';
 import { siteEnricher } from './enrich/enrich.ts';
 import { readWebPage } from './enrich/fetch-web.ts';
-import { fail } from './http.ts';
+import { fail, maxBody } from './http.ts';
 import { buildApp } from './routes.ts';
 import { mapsSearcher } from './search/dataforseo.ts';
 import { geocoder } from './search/geocode.ts';
 import { serperSearcher } from './search/serper.ts';
+import { serpPrinter } from './search/serp.ts';
 import { seoAnalyzer } from './seo.ts';
 import { cloudWhatsapp } from './whatsapp/cloud.ts';
 
@@ -37,8 +40,10 @@ export const whatsappOf = (env: CloudEnv, background: (work: Promise<unknown>) =
     call: (cmd, args) => antennaOf(env).ask(cmd, args),
   }) : undefined;
 
-export function createCloudApp(env: CloudEnv, over: Partial<Deps> & Pick<Deps, 'sendEmail'>) {
-  const vars = env as unknown as Record<string, string | undefined>;
+export const keysOf = (env: CloudEnv) => liveKeys(d1Db(env.DB), env.KEY_SECRET, env as unknown as Record<string, string | undefined>);
+
+export function createCloudApp(env: CloudEnv, over: Partial<Deps> & Pick<Deps, 'sendEmail'>, keys = keysOf(env)) {
+  const vars = keys.vars;
   const db = d1Db(env.DB);
   const deps: Deps = {
     db,
@@ -46,10 +51,13 @@ export function createCloudApp(env: CloudEnv, over: Partial<Deps> & Pick<Deps, '
     now: Date.now,
     geocode: (region) => geocoder(vars, (input, init) => fetch(input, init))(region),
     searchMaps: mapsSearcher(vars),
+    serpPrint: serpPrinter(vars),
     searchSerper: serperSearcher((input, init) => fetch(input, init)),
     secretKey: env.KEY_SECRET,
     seo: seoAnalyzer(vars, { readPage: (url) => readWebPage(url), fetch: (input, init) => fetch(input, init) }),
     enrich: (website) => siteEnricher({ readPage: (url) => readWebPage(url) })(website),
+    readSite: (url) => readWebPage(url),
+    writeProposal: proposalWriter(vars),
     ...over,
   };
   const app = buildApp(deps, { share: false });
@@ -59,11 +67,12 @@ export function createCloudApp(env: CloudEnv, over: Partial<Deps> & Pick<Deps, '
     let response: Response;
     try {
       await (admin ??= ensureAdmin(db, env.ADMIN_EMAIL, deps.now()).catch((error) => { admin = undefined; throw error; }));
+      await keys.refresh();
       const headers = new Headers(request.headers);
       // Cloudflare sets this one; whatever the visitor sent as x-client-ip is overwritten.
       headers.set('x-client-ip', headers.get('cf-connecting-ip') ?? '');
       const body = request.method === 'GET' || request.method === 'HEAD' ? undefined : await request.arrayBuffer();
-      response = body && body.byteLength > 200_000 ? new Response(null, { status: 413 })
+      response = body && body.byteLength > maxBody(new URL(request.url).pathname) ? new Response(null, { status: 413 })
         : await app(new Request(request.url, { method: request.method, headers, body }));
     } catch (error) {
       console.error(error);

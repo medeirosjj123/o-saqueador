@@ -37,3 +37,18 @@ export function toCsv(rows) {
   const lines = [COLUMNS.map(([title]) => cell(title)), ...rows.map((row) => COLUMNS.map(([, read]) => cell(read(row))))];
   return '\ufeff' + lines.map((line) => line.join(';')).join('\r\n');
 }
+
+/** Every word typed is somewhere in these fields, accents and capitals aside. */
+export function matches(fields, query) {
+  const plain = (value) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  const all = plain(fields.join(' '));
+  return plain(query).split(/\s+/).every((word) => all.includes(word));
+}
+
+/** One page of a list; a page number past the end falls back to the last one. */
+export function pageOf(list, page, size) {
+  const pages = Math.max(1, Math.ceil(list.length / size));
+  const at = Math.min(Math.max(0, page), pages - 1);
+  const items = list.slice(at * size, (at + 1) * size);
+  return { items, page: at, pages, from: items.length ? at * size + 1 : 0, to: at * size + items.length };
+}

@@ -119,8 +119,9 @@ async function paidSearch(deps: Deps, user: User, key: string, segment: string, 
     const reserved = await deps.db.run(
       `INSERT INTO searches(query_key, segment, region, place, created_at, month, cost_usd, status)
        SELECT ?, ?, ?, ?, ?, ?, ?, 'pending'
-       WHERE ? = 1 OR (SELECT COALESCE(SUM(cost_usd), 0) FROM searches WHERE month = ?) + ? <= ? + 1e-9`,
-      key, segment, region, place.label, now, month, cost, own, month, cost, await getSetting(deps.db, 'monthly_cap_usd'));
+       WHERE ? = 1 OR (SELECT COALESCE(SUM(cost_usd), 0) FROM searches WHERE month = ?)
+         + (SELECT COALESCE(SUM(cost_usd), 0) FROM serp_prints WHERE month = ?) + ? <= ? + 1e-9`,
+      key, segment, region, place.label, now, month, cost, own, month, month, cost, await getSetting(deps.db, 'monthly_cap_usd'));
     if (!reserved.changes) throw new Refusal(429, 'O baú de buscas deste mês esvaziou. Avise o capitão.');
     searchId = reserved.lastId;
     asked = true;
@@ -199,9 +200,11 @@ export function searchRoutes(share = true): Route {
     if (user instanceof Response) return user;
     if (isSearch) return search(context, user);
     if (isList) {
-      const searches = await deps.db.all(
-        `SELECT s.id, s.segment, s.region, MAX(u.created_at) AS created_at, (SELECT COUNT(*) FROM businesses b WHERE b.search_id = s.id) AS total
+      const rows = await deps.db.all<{ photos: string | null }>(
+        `SELECT s.id, s.segment, s.region, MAX(u.created_at) AS created_at, (SELECT COUNT(*) FROM businesses b WHERE b.search_id = s.id) AS total,
+                (SELECT group_concat(json_extract(b.extra, '$.photo'), ' ') FROM businesses b WHERE b.search_id = s.id) AS photos
          FROM user_searches u JOIN searches s ON s.id = u.search_id WHERE u.email = ? GROUP BY s.id ORDER BY created_at DESC LIMIT 30`, user.email);
+      const searches = rows.map((row) => ({ ...row, photos: row.photos?.split(' ').slice(0, 4) ?? [] }));
       const paying = await source(deps, user);
       const trial = user.is_admin ? undefined : await getSetting(deps.db, 'free_searches');
       return json({

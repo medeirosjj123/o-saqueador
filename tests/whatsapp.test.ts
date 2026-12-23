@@ -378,3 +378,13 @@ test('the menu light tells never paired, connected and fallen apart', async () =
   await settle();
   assert.equal(await state(), 'off');
 });
+
+test('the text the student approved is what goes out, by the queue or by the button', async () => {
+  const { a, ids, fake, connect } = await setup();
+  await a('PUT', '/api/templates', { whatsapp: 'Oi {empresa}!', subject: 's', body: 'b' });
+  await connect();
+  await a('POST', '/api/whatsapp/now', { businessId: ids[0], message: 'Proposta um' });
+  await a('POST', '/api/whatsapp/send', { businessIds: ids.slice(1), messages: { [ids[1]!]: 'Proposta dois' } });
+  await settle();
+  assert.deepEqual(fake.sent.map((s) => s.text), ['Proposta um', 'Proposta dois', 'Oi Empresa 3!']);
+});

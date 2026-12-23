@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createCloudApp } from '../src/cloud.ts';
 import { d1Db, type D1 } from '../src/db-d1.ts';
@@ -42,7 +42,8 @@ test('the D1 adapter answers like the SQLite one, and a batch is all or nothing'
 });
 
 test('the D1 migration is the schema', () => {
-  assert.equal(readFileSync(new URL('../migrations/0001_inicio.sql', import.meta.url), 'utf8'), schema);
+  const folder = new URL('../migrations/', import.meta.url);
+  assert.equal(readdirSync(folder).sort().map((name) => readFileSync(new URL(name, folder), 'utf8')).join(''), schema);
 });
 
 test('the captain signs in by e-mail code, searches, and there is no WhatsApp connection here', async () => {

@@ -1,5 +1,11 @@
 import { createServer } from 'node:http';
 import { ensureAdmin } from './admin.ts';
+import { proposalWriter } from './agent.ts';
+import { maxBody } from './http.ts';
+import { fetchPage } from './enrich/fetch-site.ts';
+import { keyTester } from './key-test.ts';
+import { liveKeys } from './keys-store.ts';
+import { mailer } from './mailer.ts';
 import { localUser, missingSettings } from './config.ts';
 import { openSqlite } from './db-sqlite.ts';
 import { emailSender } from './email.ts';
@@ -8,6 +14,7 @@ import { buildApp } from './routes.ts';
 import { mapsSearcher } from './search/dataforseo.ts';
 import { geocoder } from './search/geocode.ts';
 import { recoverPending } from './search/service.ts';
+import { serpPrinter } from './search/serp.ts';
 import { seoAnalyzer } from './seo.ts';
 import { serperSearcher } from './search/serper.ts';
 import { serveStatic } from './static.ts';
@@ -29,17 +36,24 @@ if (whatsapp) {
   setInterval(() => void whatsapp.resume().catch((e) => console.error('whatsapp resume:', e.message)), 10 * 60_000).unref();
 }
 
+const keys = liveKeys(db, env.WA_SECRET, env);
+await keys.refresh();
+const sendEmail = mailer(keys.vars, emailSender(env));
 const app = buildApp({
   whatsapp,
+  readSite: (url) => fetchPage(url),
+  writeProposal: proposalWriter(keys.vars),
+  testKey: keyTester(keys.vars, env.ADMIN_EMAIL!),
   db,
   env: { PUBLIC_URL: env.PUBLIC_URL!, ADMIN_EMAIL: env.ADMIN_EMAIL, localUser: localUser(env) },
   now: Date.now,
-  sendEmail: emailSender(env),
-  geocode: geocoder(env),
-  searchMaps: mapsSearcher(env),
+  sendEmail,
+  geocode: geocoder(keys.vars),
+  searchMaps: mapsSearcher(keys.vars),
+  serpPrint: serpPrinter(keys.vars),
   searchSerper: serperSearcher(),
   secretKey: env.WA_SECRET,
-  seo: seoAnalyzer(env),
+  seo: seoAnalyzer(keys.vars),
   enrich: siteEnricher(),
 });
 const publicDir = new URL('../public/', import.meta.url);
@@ -58,7 +72,7 @@ createServer(async (incoming, outgoing) => {
       let size = 0;
       for await (const chunk of incoming) {
         size += chunk.length;
-        if (size > 200_000) return void outgoing.writeHead(413).end();
+        if (size > maxBody(new URL(incoming.url ?? '/', 'http://x').pathname)) return void outgoing.writeHead(413).end();
         chunks.push(chunk);
       }
       const headers = new Headers();
@@ -67,6 +81,7 @@ createServer(async (incoming, outgoing) => {
       const forwarded = headers.get('x-forwarded-for')?.split(',').at(-1)?.trim();
       headers.set('x-client-ip', forwarded || incoming.socket.remoteAddress || '');
       const hasBody = incoming.method !== 'GET' && incoming.method !== 'HEAD';
+      await keys.refresh();
       response = await app(new Request(url, { method: incoming.method, headers, body: hasBody ? Buffer.concat(chunks) : undefined }));
     } else {
       response = await serveStatic(publicDir, incoming.url!.split('?')[0]!);

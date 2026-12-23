@@ -1,9 +1,13 @@
 import { env, waitUntil } from 'cloudflare:workers';
-import { antennaOf, createCloudApp, dropStuckSearches, whatsappOf, type CloudEnv } from './cloud.ts';
+import { antennaOf, createCloudApp, dropStuckSearches, keysOf, whatsappOf, type CloudEnv } from './cloud.ts';
 import { workerEmail } from './email-worker.ts';
+import { keyTester } from './key-test.ts';
+import { mailer } from './mailer.ts';
 
 const settings = env as unknown as CloudEnv;
-const send = workerEmail(env as unknown as Record<string, string | undefined>);
+const installation = env as unknown as Record<string, string | undefined>;
+const keys = keysOf(settings);
+const send = mailer(keys.vars, workerEmail(installation));
 const whatsapp = whatsappOf(settings, (work) => waitUntil(work));
 const app = createCloudApp(settings, {
   whatsapp,
@@ -13,7 +17,8 @@ const app = createCloudApp(settings, {
     waitUntil(sending.catch(() => {}));
     return sending;
   },
-});
+  testKey: keyTester(keys.vars, settings.ADMIN_EMAIL),
+}, keys);
 
 const digest = async (text: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
 

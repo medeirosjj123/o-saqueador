@@ -2,7 +2,7 @@ import QRCode from 'qrcode';
 import type { Connector, Socket } from '../whatsapp/service.ts';
 
 interface Session { state: 'connecting' | 'qr' | 'connected'; qr: string | null; number: string; socket?: Socket; retries: number }
-export interface Command { cmd: string; email: string; number?: string; jid?: string; text?: string }
+export interface Command { cmd: string; email: string; number?: string; jid?: string; text?: string; image?: string }
 
 /** The antenna itself: holds the WhatsApp connections and does what the cloud asks. It decides nothing. */
 export function createStation(connector: Connector, emit: (event: Record<string, unknown>) => void,
@@ -59,7 +59,7 @@ export function createStation(connector: Connector, emit: (event: Record<string,
 
   return {
     open,
-    async handle({ cmd, email, number, jid, text }: Command): Promise<unknown> {
+    async handle({ cmd, email, number, jid, text, image }: Command): Promise<unknown> {
       if (cmd === 'state') {
         if (!sessions.has(email) && (await connector.paired(email))) await open(email);
         const session = sessions.get(email);
@@ -75,6 +75,8 @@ export function createStation(connector: Connector, emit: (event: Record<string,
       }
       if (cmd === 'find') return socket(email).find(number!);
       if (cmd === 'send') return (await socket(email).send(jid!, text!)) ?? null;
+      // Its own command, so an antenna not yet updated refuses instead of sending the words without the picture.
+      if (cmd === 'sendImage') return (await socket(email).send(jid!, text!, image!)) ?? null;
       throw new Error('unknown command');
     },
   };

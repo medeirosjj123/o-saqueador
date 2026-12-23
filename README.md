@@ -2,12 +2,14 @@
 
 ![O Saqueador](public/img/og.jpg)
 
-O informante pirata do Código Livre. Você diz o ramo e o bairro; ele volta com as empresas e os contatos: telefone, WhatsApp, e-mail, Instagram e site.
+O informante pirata do Código Livre, feito para **vender site para negócio local**. Você diz o ramo e o bairro; ele volta com as empresas, mostra quem não aparece no Google e já prepara a abordagem.
 
-- Busca no Google Maps (DataForSEO, ou a sua chave do serper.dev) e visita os sites atrás de e-mail, WhatsApp e Instagram.
-- Diagnóstico de cada empresa, com botão de SEO e PageSpeed.
-- Botões de WhatsApp e e-mail com a sua mensagem pronta.
-- Opcional: seu WhatsApp conectado, com fila, respostas automáticas em roteiro e um mini CRM das conversas.
+- **Print do Google** da palavra que o cliente digita, com a sua mensagem pronta, direto no WhatsApp.
+- **Posição de cada empresa** nos 50 primeiros resultados, e quem nem site tem.
+- **Analisar:** abre o site, mede velocidade e peso, confere links quebrados e SEO técnico, e escreve a mensagem com IA.
+- **Relatório em PDF** para mandar ao dono, com alertas crítico, atenção e bom, plano de 30 dias editável.
+- Busca no Google Maps (DataForSEO, ou a sua chave do serper.dev) com telefone, WhatsApp, e-mail, Instagram e site.
+- Opcional: seu WhatsApp conectado, com fila, respostas em roteiro e um mini CRM das conversas.
 - Login por código no e-mail: só entra quem você cadastrar.
 
 ## Como instalar
