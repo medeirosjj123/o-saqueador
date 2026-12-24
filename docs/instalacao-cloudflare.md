@@ -1,5 +1,7 @@
 # Instalar na Cloudflare
 
+> **Versão parada.** A Cloudflare não recebe mais novidades. Para instalar ou atualizar, prefira o [seu computador](instalacao-local.md) ou a [VPS](instalacao-vps.md).
+
 ## Você vai precisar de
 1. Conta na [Cloudflare](https://dash.cloudflare.com) no **plano de US$ 5 por mês**. No gratuito, o limite por acesso não chega para ler os sites, conferir os links e tirar o print.
 2. [Node 24](https://nodejs.org) no seu computador.
